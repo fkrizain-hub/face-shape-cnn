@@ -1,0 +1,2 @@
+training_set/Heart/heart (633).jpg
+training_set/Square/square (84).jpg
