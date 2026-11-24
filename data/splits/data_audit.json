@@ -1,0 +1,58 @@
+{
+  "seed": 42,
+  "val_fraction": 0.15,
+  "classes": [
+    "Heart",
+    "Oblong",
+    "Oval",
+    "Round",
+    "Square"
+  ],
+  "mode_counts": {
+    "training_set": {
+      "RGB": 3993,
+      "RUSAK": 2,
+      "P": 1,
+      "L": 1,
+      "RGBA": 3
+    },
+    "testing_set": {
+      "RGB": 996,
+      "RGBA": 4
+    }
+  },
+  "n_broken": 2,
+  "broken_files": [
+    "training_set/Heart/heart (633).jpg",
+    "training_set/Square/square (84).jpg"
+  ],
+  "counts_per_class": {
+    "train": {
+      "Heart": 679,
+      "Oblong": 680,
+      "Oval": 680,
+      "Round": 680,
+      "Square": 679
+    },
+    "val": {
+      "Heart": 120,
+      "Oblong": 120,
+      "Oval": 120,
+      "Round": 120,
+      "Square": 120
+    },
+    "test": {
+      "Heart": 200,
+      "Oblong": 200,
+      "Oval": 200,
+      "Round": 200,
+      "Square": 200
+    }
+  },
+  "totals": {
+    "train": 3398,
+    "val": 600,
+    "test": 1000
+  },
+  "fingerprint_sha256": "1034d08fa53bc1331a50be0e3ddf4313ecb2ad4c354483eb22fb6cd6cd1cdea6"
+}
