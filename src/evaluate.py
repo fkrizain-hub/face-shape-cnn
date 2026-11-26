@@ -53,17 +53,22 @@ def _collect_predictions(model, test_ds):
     return np.concatenate(y_true), np.concatenate(y_pred)
 
 
-def _measure_inference_ms(model, test_ds):
+def _measure_inference_ms(model_path, test_ds):
     """Rata-rata waktu prediksi SATU citra di CPU (ms),
-    setelah N_WARMUP pemanasan, dirata-ratakan N_TIMED kali."""
+    setelah N_WARMUP pemanasan, dirata-ratakan N_TIMED kali.
+
+    Model dimuat ULANG di dalam tf.device("/CPU:0") agar bobotnya benar-benar
+    berada di CPU. (Memaksa model yang sudah di GPU lewat tf.device bisa
+    menyebabkan error 'resource located in device GPU from device CPU'.)"""
     x, _ = next(iter(test_ds))
-    one = x[:1]
+    one = x[:1].numpy()
     with tf.device("/CPU:0"):
+        cpu_model = tf.keras.models.load_model(model_path, compile=False)
         for _ in range(N_WARMUP):
-            model.predict(one, verbose=0)
+            cpu_model.predict(one, verbose=0)
         t0 = time.perf_counter()
         for _ in range(N_TIMED):
-            model.predict(one, verbose=0)
+            cpu_model.predict(one, verbose=0)
         t1 = time.perf_counter()
     return (t1 - t0) / N_TIMED * 1000.0
 
@@ -113,7 +118,7 @@ def evaluate(model_path, test_ds, nama, results_dir=RESULTS_DIR):
         "input_size": input_size,
         "params": int(model.count_params()),
         "size_mb": round(os.path.getsize(model_path) / (1024 * 1024), 3),
-        "inference_ms": round(_measure_inference_ms(model, test_ds), 2),
+        "inference_ms": round(_measure_inference_ms(model_path, test_ds), 2),
         "accuracy": round(acc, 4),
         "macro_f1": round(macro_f1, 4),
         "per_class": {
