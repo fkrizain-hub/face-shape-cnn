@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% set active = 'guide' %}
+{% block title %}Panduan - FaceShape AI{% endblock %}
+{% block content %}
+<div class="wrap page">
+  <h1>Panduan</h1>
+  <h2>Foto yang baik</h2>
+  <div class="grid3">
+    {% for t,d,c in [('1. Hadap depan','Wajah lurus ke kamera, tanpa miring.','--yellow'),
+      ('2. Cahaya cukup','Cari cahaya merata, hindari bayangan tajam.','--blue'),
+      ('3. Dahi terlihat','Rambut dan topi tidak menutupi dahi.','--mint'),
+      ('4. Isi oval','Posisikan wajah di dalam oval panduan.','--pink')] %}
+    <section class="card" style="background:var({{ c }})"><h3>{{ t }}</h3><p>{{ d }}</p></section>{% endfor %}
+  </div>
+  <h2>Lima bentuk wajah</h2>
+  <div class="grid3">
+    {% for n,d in [('Heart','Dahi dan tulang pipi lebar, dagu meruncing.'),
+      ('Oblong','Lebih panjang dari lebarnya; dahi, pipi, rahang hampir selebar.'),
+      ('Oval','Proporsi seimbang, dagu membulat lembut.'),
+      ('Round','Lebar dan panjang hampir sama, pipi penuh.'),
+      ('Square','Dahi dan rahang selebar, sudut rahang tegas.')] %}
+    <section class="card" style="background:var(--c-{{ n }})"><h3>{{ n }}</h3><p>{{ d }}</p></section>{% endfor %}
+  </div>
+</div>
+{% endblock %}

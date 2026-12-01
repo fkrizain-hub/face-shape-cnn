@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% set active = 'about' %}
+{% block title %}Tentang Model - FaceShape AI{% endblock %}
+{% block content %}
+{# Jika view mengirim `models` (hasil results/*_metrics.json), tabel memakai data asli; jika tidak, angka contoh. #}
+{% set demo = [
+  {'model_name':'cnn_scratch_noaug','input_size':128,'size_mb':4.93,'inference_ms':27.9,'acc_pct':53.9,'f1_pct':54.0},
+  {'model_name':'cnn_scratch_aug','input_size':128,'size_mb':4.94,'inference_ms':29.5,'acc_pct':46.0,'f1_pct':44.1}] %}
+{% set rows = models if models else demo %}
+<div class="wrap page">
+  <h1>Tentang model</h1>
+  <div class="grid3">
+    <section class="card" style="background:var(--blue)"><h3>Arsitektur</h3>
+      <p>CNN: 4 blok Conv + BatchNorm + ReLU + MaxPool, Global Average Pooling, Dense 128, Dropout 0,5, softmax 5 kelas. Input 128×128 RGB.</p></section>
+    <section class="card" style="background:var(--mint)"><h3>Dataset</h3>
+      <p>Face Shape Dataset (Kaggle), 5 kelas seimbang. Latih 3.398, validasi 600, uji 1.000 gambar.</p></section>
+    <section class="card" style="background:var(--pink)"><h3>Catatan</h3>
+      <p>Tanpa detektor wajah: aplikasi memakai oval panduan dan center-crop. Hasil adalah perkiraan.</p></section>
+  </div>
+  <section class="card"><h2>Perbandingan model</h2>
+    <table class="tbl"><thead><tr><th>Model</th><th>Input</th><th>Akurasi</th><th>Macro-F1</th><th>Ukuran (MB)</th><th>Inferensi (ms)</th></tr></thead><tbody>
+    {% for m in rows %}<tr><td><b>{{ m.model_name }}</b></td><td>{{ m.input_size }}</td><td>{{ m.acc_pct }}%</td><td>{{ m.f1_pct }}%</td><td>{{ '%.2f'|format(m.size_mb) }}</td><td>{{ '%.1f'|format(m.inference_ms) }}</td></tr>{% endfor %}
+    </tbody></table></section>
+  <h2>Confusion matrix &amp; grafik pelatihan</h2>
+  {% for m in rows %}
+  <details class="card" {{ 'open' if loop.first }}>
+    <summary><b>{{ m.model_name }}</b></summary>
+    <div class="grid3">
+      <figure style="margin:0"><h3>Confusion matrix</h3>
+        {% if m.cm_img %}<img src="{{ url_for('result_file', filename=m.cm_img) }}" alt="Confusion matrix {{ m.model_name }}" style="max-width:100%;border:3px solid #000">
+        {% else %}<div class="ph-box">Gambar confusion matrix belum tersedia</div>{% endif %}</figure>
+      <figure style="margin:0"><h3>Loss &amp; akurasi</h3>
+        {% if m.curve_img %}<img src="{{ url_for('result_file', filename=m.curve_img) }}" alt="Grafik loss dan akurasi {{ m.model_name }}" style="max-width:100%;border:3px solid #000">
+        {% else %}<div class="ph-box">Grafik pelatihan belum tersedia</div>{% endif %}</figure>
+    </div>
+  </details>
+  {% endfor %}
+</div>
+{% endblock %}
