@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% set active = 'home' %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/input.css') }}">{% endblock %}
+{% block content %}
+<div class="wrap">
+  <section class="hero">
+    <span class="deco c"></span><span class="deco s" aria-hidden="true">★</span>
+    <h1>Kenali bentuk<br>wajahmu</h1>
+    <p>Unggah foto atau gunakan kamera, hasil dalam hitungan detik.</p>
+  </section>
+  <div class="grid2">
+    {% include "partials/input.html" %}
+    <section class="card" aria-labelledby="out-h">
+      <h2 id="out-h" class="card-title">Hasil</h2>
+      <div id="result-panel" aria-live="polite"></div>
+      <details class="demo"><summary>Demo state</summary>
+        {% for s in ['empty','selected','loading','success','low','error-format','error-size','error-camera'] %}
+        <a class="btn mini" href="?state={{ s }}">{{ s }}</a>{% endfor %}
+      </details>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/result.js') }}"></script>
+<script src="{{ url_for('static', filename='js/input.js') }}"></script>
+{% endblock %}

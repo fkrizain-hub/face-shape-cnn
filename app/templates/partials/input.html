@@ -1,0 +1,55 @@
+<section class="card" aria-labelledby="in-h">
+  <h2 id="in-h" class="card-title">Input</h2>
+  <div class="field">
+    <label for="model-select" class="field-label">Pilih Model</label>
+    <div class="select-wrap">
+      <select id="model-select" name="model" class="select" {% if not models %}disabled{% endif %}>
+        {% if models %}
+          {% for m in models %}
+          <option value="{{ m.id }}">
+            {{ m.id }}{% if m.f1_pct is not none %} — F1 {{ m.f1_pct }}% ({{ m.input_size }}px){% else %} ({{ m.size_mb }} MB){% endif %}
+          </option>
+          {% endfor %}
+        {% else %}
+          <option value="">Belum ada berkas .keras di models/</option>
+        {% endif %}
+      </select>
+    </div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button id="tab-upload" class="tab active" role="tab" aria-selected="true" aria-controls="pane-upload" type="button">Unggah Gambar</button>
+    <button id="tab-camera" class="tab" role="tab" aria-selected="false" aria-controls="pane-camera" type="button">Kamera</button>
+  </div>
+
+  <div id="pane-upload" role="tabpanel" aria-labelledby="tab-upload">
+    <div id="drop-zone" class="drop" tabindex="0" role="button" aria-label="Area unggah gambar. Tekan Enter untuk memilih file.">
+      <button id="btn-pick" class="btn" type="button">Pilih File</button>
+      <p>atau seret ke sini</p>
+      <p class="hint">JPG/PNG, maks 5 MB</p>
+      <input id="file-input" class="sr" type="file" accept="image/jpeg,image/png" aria-label="Pilih file gambar" tabindex="-1">
+    </div>
+  </div>
+
+  <div id="pane-camera" role="tabpanel" aria-labelledby="tab-camera" hidden>
+    <div id="stage" class="stage">
+      <video id="video" autoplay playsinline muted aria-label="Pratinjau kamera"></video>
+      <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <ellipse cx="200" cy="150" rx="95" ry="125" fill="none" stroke="#000" stroke-width="9" stroke-dasharray="16 12"/>
+        <ellipse cx="200" cy="150" rx="95" ry="125" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="16 12"/>
+      </svg>
+    </div>
+    <canvas id="canvas" hidden></canvas>
+    <div class="row">
+      <button id="btn-capture" class="btn" type="button">Ambil Foto</button>
+      <button id="btn-retake" class="btn" type="button">Ulangi</button>
+    </div>
+  </div>
+
+  <img id="preview" alt="Pratinjau foto yang akan dianalisis" hidden>
+
+  <div class="row">
+    <button id="btn-analyze" class="btn big" type="button" disabled>Analisis</button>
+    <button id="btn-reset" class="btn" type="button">Reset</button>
+  </div>
+  <p class="tips"><b>Tips:</b> wajah menghadap depan, pencahayaan cukup, rambut tidak menutupi dahi.</p>
+</section>
