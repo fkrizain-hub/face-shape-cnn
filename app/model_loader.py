@@ -1,13 +1,22 @@
 """
 app/model_loader.py
-Pemindaian berkas models/*.keras, validasi whitelist nama model,
-lazy loading, dan LRU cache maksimal 2 model di memori.
+Pemindaian berkas models/*.tflite dan models/*.keras, validasi whitelist nama model,
+preprocessing ringan berbasis Pillow/NumPy (tanpa TensorFlow), lazy loading,
+dan LRU cache maksimal 2 model di memori.
 """
 
 from collections import OrderedDict
+import io
 import json
+import os
 from pathlib import Path
+import tempfile
 import threading
+
+import numpy as np
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+from src.config import CLASSES
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 MODELS_DIR = BASE_DIR / "models"
@@ -19,16 +28,92 @@ _CACHE_LOCK = threading.Lock()
 _MODEL_CACHE: OrderedDict[str, tuple[object, int]] = OrderedDict()
 
 
+class _TFLiteRunner:
+    """Pembungkus thread-safe untuk TFLite Interpreter agar antarmukanya seragam."""
+
+    def __init__(self, model_path: Path):
+        Interpreter = _import_tflite_interpreter()
+        self._interpreter = Interpreter(model_path=str(model_path))
+        self._interpreter.allocate_tensors()
+        in_detail = self._interpreter.get_input_details()[0]
+        out_detail = self._interpreter.get_output_details()[0]
+        self._in_index = in_detail["index"]
+        self._out_index = out_detail["index"]
+        self.input_size = int(in_detail["shape"][1])
+        self._lock = threading.Lock()
+
+    def predict_probs(self, batch: np.ndarray) -> np.ndarray:
+        """Jalankan inferensi 1 gambar float32 (1, H, W, 3) -> vektor probabilitas (5,)."""
+        with self._lock:
+            self._interpreter.set_tensor(self._in_index, batch)
+            self._interpreter.invoke()
+            return self._interpreter.get_tensor(self._out_index)[0].copy()
+
+
+def _import_tf():
+    """Impor TensorFlow dengan fallback KERAS_HOME bila ~/.keras tidak dapat diakses."""
+    if "KERAS_HOME" not in os.environ:
+        default_keras = Path.home() / ".keras"
+        try:
+            probe = default_keras / "keras.json"
+            if probe.exists():
+                probe.read_bytes()
+        except OSError:
+            os.environ["KERAS_HOME"] = str(Path(tempfile.gettempdir()) / "keras_cache")
+    import tensorflow as tf  # type: ignore
+    return tf
+
+
+def _import_tflite_interpreter():
+    """Muat Interpreter TFLite ringan (ai_edge_litert / tflite_runtime), fallback ke TF."""
+    try:
+        from ai_edge_litert.interpreter import Interpreter  # type: ignore
+        return Interpreter
+    except ImportError:
+        pass
+    try:
+        from tflite_runtime.interpreter import Interpreter  # type: ignore
+        return Interpreter
+    except ImportError:
+        pass
+    try:
+        return _import_tf().lite.Interpreter
+    except ImportError as exc:
+        raise RuntimeError(
+            "Runtime TFLite tidak ditemukan. Pasang tflite-runtime atau ai-edge-litert."
+        ) from exc
+
+
+def preprocess_bytes(raw_bytes: bytes, img_size: int) -> np.ndarray:
+    """bytes -> orientasi EXIF benar -> RGB -> center-crop persegi -> resize -> float32 0-255."""
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            w, h = im.size
+            if w <= 0 or h <= 0:
+                raise ValueError("Dimensi gambar tidak valid.")
+            side = min(w, h)
+            left = (w - side) // 2
+            top = (h - side) // 2
+            im = im.crop((left, top, left + side, top + side))
+            im = im.resize((img_size, img_size), Image.Resampling.BILINEAR)
+            arr = np.asarray(im, dtype=np.float32)
+    except UnidentifiedImageError as exc:
+        raise ValueError("Berkas bukan gambar JPG/PNG yang valid.") from exc
+    return arr[None, ...]
+
+
 def _get_whitelist(models_dir: Path = MODELS_DIR) -> dict[str, Path]:
-    """Kembalikan peta {nama_model: path_absolut} khusus berkas *.keras."""
+    """Kembalikan peta {nama_model: path_absolut}. Jika ada .tflite dan .keras, pilih .tflite."""
     directory = Path(models_dir)
     if not directory.is_dir():
         return {}
-    return {
-        path.stem: path.resolve()
-        for path in sorted(directory.glob("*.keras"))
-        if path.is_file()
-    }
+    whitelist: dict[str, Path] = {}
+    for pattern in ("*.keras", "*.tflite"):
+        for path in sorted(directory.glob(pattern)):
+            if path.is_file():
+                whitelist[path.stem] = path.resolve()
+    return dict(sorted(whitelist.items()))
 
 
 def _read_model_meta(model_id: str, results_dir: Path = RESULTS_DIR) -> dict:
@@ -56,7 +141,7 @@ def scan_models(
     models_dir: Path = MODELS_DIR,
     results_dir: Path = RESULTS_DIR,
 ) -> list[dict]:
-    """Pindai models/*.keras dan kembalikan daftar metadata untuk dropdown UI."""
+    """Pindai models/*.tflite dan models/*.keras lalu kembalikan metadata untuk dropdown UI."""
     whitelist = _get_whitelist(models_dir)
     items = []
     for model_id, path in whitelist.items():
@@ -64,6 +149,7 @@ def scan_models(
         items.append({
             "id": model_id,
             "filename": path.name,
+            "format": path.suffix.lstrip("."),
             "size_mb": round(path.stat().st_size / (1024 * 1024), 2),
             "macro_f1": meta.get("macro_f1", -1.0),
             "f1_pct": meta.get("f1_pct"),
@@ -88,6 +174,18 @@ def clear_model_cache() -> None:
         _MODEL_CACHE.clear()
 
 
+def _load_model_artifact(model_path: Path) -> tuple[object, int]:
+    """Muat model .tflite (tanpa TensorFlow penuh) atau .keras (fallback lokal)."""
+    if model_path.suffix == ".tflite":
+        runner = _TFLiteRunner(model_path)
+        return runner, runner.input_size
+
+    tf = _import_tf()
+    loaded_model = tf.keras.models.load_model(model_path, compile=False)
+    input_size = int(loaded_model.input_shape[1])
+    return loaded_model, input_size
+
+
 def get_model(model_name: str, models_dir: Path = MODELS_DIR) -> tuple[object, int]:
     """Muat model berdasarkan whitelist. Maksimal MAX_CACHED_MODELS di memori."""
     whitelist = _get_whitelist(models_dir)
@@ -101,11 +199,7 @@ def get_model(model_name: str, models_dir: Path = MODELS_DIR) -> tuple[object, i
             _MODEL_CACHE.move_to_end(model_name)
             return _MODEL_CACHE[model_name]
 
-    # Impor TensorFlow secara lazy agar startup Flask cepat jika model belum dipakai.
-    import tensorflow as tf
-
-    loaded_model = tf.keras.models.load_model(model_path, compile=False)
-    input_size = int(loaded_model.input_shape[1])
+    loaded_model, input_size = _load_model_artifact(model_path)
 
     with _CACHE_LOCK:
         if model_name in _MODEL_CACHE:
@@ -127,10 +221,11 @@ def predict_image(
     """Jalankan inferensi citra dengan model terpilih dan kembalikan dict hasil."""
     model, input_size = get_model(model_name, models_dir=models_dir)
 
-    from src.data_pipeline import CLASSES, preprocess_bytes
-
     batch = preprocess_bytes(raw_bytes, input_size)
-    probs_arr = model(batch, training=False).numpy()[0]
+    if isinstance(model, _TFLiteRunner):
+        probs_arr = model.predict_probs(batch)
+    else:
+        probs_arr = model(batch, training=False).numpy()[0]
 
     probs = {cls: float(prob) for cls, prob in zip(CLASSES, probs_arr)}
     best_idx = int(probs_arr.argmax())

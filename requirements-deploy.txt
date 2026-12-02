@@ -1,0 +1,7 @@
+# Dependensi ringan khusus deployment Flask di PythonAnywhere (tanpa TensorFlow penuh).
+Flask>=3.0.0
+numpy>=1.24.0
+Pillow>=10.0.0
+tflite-runtime>=2.14.0; python_version < "3.12"
+ai-edge-litert>=1.0.1; python_version >= "3.12"
+

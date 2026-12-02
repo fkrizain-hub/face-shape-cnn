@@ -64,14 +64,16 @@ def predict():
     if not model_name:
         available = scan_models()
         if not available:
-            return jsonify(error="model", message="Belum ada model .keras di folder models/."), 400
+            return jsonify(error="model", message="Belum ada model .tflite atau .keras di folder models/."), 400
         model_name = available[0]["id"]
 
     try:
         result = predict_image(raw_bytes, model_name)
     except KeyError:
         return jsonify(error="model", message="Model yang dipilih tidak ditemukan."), 400
-    except Exception:  # noqa: BLE001
+    except RuntimeError as exc:
+        return jsonify(error="server", message=str(exc)), 500
+    except (ValueError, OSError):
         return jsonify(error="format", message="Gambar tidak dapat dibaca. Gunakan JPG atau PNG yang valid."), 400
 
     return jsonify(result)
