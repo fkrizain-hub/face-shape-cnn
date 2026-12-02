@@ -10,7 +10,7 @@ Proyek klasifikasi bentuk wajah (Heart, Oblong, Oval, Round, Square) menggunakan
 |---|---|---|---|---|
 | 1 | Fikri Zaini | 224443031 | [@fkrizain-hub](https://github.com/fkrizain-hub) | Pemilik Repo / Lead Researcher & Modeler |
 | 2 | Muhamad Ariyq Naufal Rafif | 224443035 | @ryqflll | Data Pipeline & Eksperimen Arsitektur |
-| 3 | Muhammad Kaisar Wibawa Utama | 224443037 | `@username-c` | Evaluasi Metrik & Deployment Flask |
+| 3 | Muhammad Kaisar Wibawa Utama | 224443037 | `@TAMA4445` | Evaluasi Metrik & Deployment Flask |
 
 ---
 
